@@ -1,0 +1,130 @@
+rules_version = '2';
+
+// YasinSync — Strict Single-User Firestore Security Rules (Spark free plan)
+// 1. Replace YOUR_GOOGLE_UID below with your exact Firebase Auth UID from
+//    Firebase Console -> Authentication -> Users.
+// 2. Keep all English speaking audio recordings strictly local in IndexedDB
+//    (never upload audio to Firestore or Storage).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Master owner gate: only the single hardcoded Google account UID is allowed.
+    // Every other authenticated Google account and every unauthenticated request is denied.
+    function isOwner(uid) {
+      return request.auth != null
+        && request.auth.uid == "MtpIWQVsPnNXDt3g8CdusvKsfhC2"
+        && uid == request.auth.uid;
+    }
+
+    function isValidDateId(dateId) {
+      return dateId.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isShortString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    // 1. Compact daily bundle: users/{uid}/days/{yyyy-mm-dd}
+    // Stores dayLog, expenses, plannedTasks, tasks, cyberSessions, and workouts.
+    match /users/{uid}/days/{dateId} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && isValidDateId(dateId)
+        && request.resource.data.date == dateId
+        && request.resource.data.dayLog is map
+        && request.resource.data.expenses is list
+        && request.resource.data.expenses.size() <= 100
+        && request.resource.data.plannedTasks is list
+        && request.resource.data.plannedTasks.size() <= 50
+        && request.resource.data.tasks is list
+        && request.resource.data.tasks.size() <= 50
+        && request.resource.data.cyberSessions is list
+        && request.resource.data.cyberSessions.size() <= 40
+        && request.resource.data.workouts is list
+        && request.resource.data.workouts.size() <= 40
+        && request.resource.data.updatedAt is string;
+      allow delete: if isOwner(uid);
+    }
+
+    // 2. Reusable morning-plan task library: users/{uid}/taskLibrary/{taskId}
+    match /users/{uid}/taskLibrary/{taskId} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && isShortString(request.resource.data.id, 64)
+        && isShortString(request.resource.data.name, 100)
+        && request.resource.data.area in ['Cyber', 'Research', 'English', 'Gym', 'Study', 'Career', 'Personal']
+        && request.resource.data.defaultTarget is number
+        && request.resource.data.defaultTarget >= 0
+        && request.resource.data.defaultTarget <= 1440
+        && request.resource.data.unit in ['min', 'done']
+        && request.resource.data.repeat in ['none', 'daily', 'weekdays'];
+      allow delete: if isOwner(uid);
+    }
+
+    // 3. Research study logs: users/{uid}/research/{sessionId}
+    match /users/{uid}/research/{sessionId} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && isValidDateId(request.resource.data.date)
+        && request.resource.data.area == 'Research'
+        && request.resource.data.minutes is number
+        && request.resource.data.minutes > 0
+        && request.resource.data.minutes <= 720
+        && isShortString(request.resource.data.topic, 120)
+        && (!('note' in request.resource.data) || isShortString(request.resource.data.note, 500));
+      allow delete: if isOwner(uid);
+    }
+
+    // 4. English speaking text notes (NO audio blobs): users/{uid}/english/{sessionId}
+    match /users/{uid}/english/{sessionId} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && isValidDateId(request.resource.data.date)
+        && request.resource.data.area == 'English'
+        && request.resource.data.minutes is number
+        && request.resource.data.minutes > 0
+        && request.resource.data.minutes <= 720
+        && isShortString(request.resource.data.topic, 120)
+        && (!('note' in request.resource.data) || isShortString(request.resource.data.note, 500))
+        && (!('clarity' in request.resource.data) || (request.resource.data.clarity is number && request.resource.data.clarity >= 1 && request.resource.data.clarity <= 5));
+      allow delete: if isOwner(uid);
+    }
+
+    // 5. Settings & compact growth metadata: users/{uid}/settings/{docId}
+    match /users/{uid}/settings/app {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.settings is map
+        && request.resource.data.topics is list
+        && request.resource.data.topics.size() <= 60
+        && request.resource.data.events is list
+        && request.resource.data.events.size() <= 120
+        && request.resource.data.updatedAt is string;
+      allow delete: if isOwner(uid);
+    }
+
+    match /users/{uid}/settings/growth {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.careerMilestones is list
+        && request.resource.data.careerMilestones.size() <= 60
+        && request.resource.data.portfolio is list
+        && request.resource.data.portfolio.size() <= 60
+        && request.resource.data.applications is list
+        && request.resource.data.applications.size() <= 100
+        && request.resource.data.weights is list
+        && request.resource.data.weights.size() <= 180
+        && request.resource.data.urges is list
+        && request.resource.data.urges.size() <= 120
+        && isShortString(request.resource.data.jobSkillsText, 4000)
+        && request.resource.data.updatedAt is string;
+      allow delete: if isOwner(uid);
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

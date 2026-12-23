@@ -1,0 +1,83 @@
+{
+  "entities": {
+    "DayRecord": {
+      "title": "DayRecord",
+      "description": "One compact document per day combining habit entries, check-in, and computed score to minimize reads/writes.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "habitEntries": { "type": "object" },
+        "checkIn": { "type": "object" },
+        "score": { "type": "number", "minimum": 0, "maximum": 100 },
+        "note": { "type": "string", "maxLength": 140 },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["date", "habitEntries", "score", "updatedAt"]
+    },
+    "Habit": {
+      "title": "Habit",
+      "description": "Core or custom habit definition.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 50 },
+        "nameBn": { "type": "string", "maxLength": 50 },
+        "type": { "type": "string", "enum": ["boolean", "duration", "count", "sleep"] },
+        "target": { "type": "number", "minimum": 0, "maximum": 1440 },
+        "weekdays": { "type": "array", "maxItems": 7 },
+        "category": { "type": "string", "enum": ["Cyber", "Gym", "Study", "Career", "Personal"] },
+        "archived": { "type": "boolean" },
+        "enabled": { "type": "boolean" }
+      },
+      "required": ["id", "name", "type", "target", "weekdays", "category"]
+    },
+    "TaskItem": {
+      "title": "TaskItem",
+      "description": "Daily task with priority, category, due date, and repeat rule.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "title": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "enum": ["Cyber", "Gym", "Study", "Career", "Personal"] },
+        "priority": { "type": "string", "enum": ["high", "medium", "low"] },
+        "dueDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "repeat": { "type": "string", "enum": ["none", "daily", "weekdays", "weekly"] },
+        "completed": { "type": "boolean" },
+        "isTopPriority": { "type": "boolean" }
+      },
+      "required": ["id", "title", "category", "priority", "dueDate", "completed"]
+    },
+    "Settings": {
+      "title": "Settings",
+      "description": "Single settings document holding targets, theme, language, module switches, and editable holidays/exams.",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string", "maxLength": 40 },
+        "language": { "type": "string", "enum": ["en", "bn"] },
+        "banglaDigits": { "type": "boolean" },
+        "theme": { "type": "string", "enum": ["dark", "light", "system"] },
+        "weekendDays": { "type": "array", "maxItems": 7 },
+        "events": { "type": "array", "maxItems": 120 }
+      },
+      "required": ["language", "theme"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}/days/{dateId}": {
+      "schema": { "$ref": "#/entities/DayRecord" },
+      "description": "Daily snapshot doc keyed by yyyy-mm-dd for single-read day loads and cheap heatmaps."
+    },
+    "/users/{uid}/habits/{habitId}": {
+      "schema": { "$ref": "#/entities/Habit" },
+      "description": "User habits (usually under 15 docs)."
+    },
+    "/users/{uid}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/TaskItem" },
+      "description": "Tasks queried by dueDate with limit()."
+    },
+    "/users/{uid}/settings/app": {
+      "schema": { "$ref": "#/entities/Settings" },
+      "description": "Single config doc for targets, preferences, events, and module switches."
+    }
+  }
+}

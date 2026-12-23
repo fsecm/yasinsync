@@ -1,0 +1,6 @@
+{
+  "name": "YasinSync",
+  "description": "Personal discipline, cybersecurity study, habits, streaks, and 2027 calendar tracker.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
