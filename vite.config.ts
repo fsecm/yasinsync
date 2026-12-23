@@ -25,8 +25,8 @@ export default defineConfig(() => {
           name: 'YasinSync',
           short_name: 'YasinSync',
           description: 'Simple daily spending, cyber study, habits, and personal growth tracker.',
-          theme_color: '#F8FAFC',
-          background_color: '#F8FAFC',
+          theme_color: '#1D4ED8',
+          background_color: '#1D4ED8',
           display: 'standalone',
           orientation: 'portrait',
           start_url: '/',
@@ -55,6 +55,11 @@ export default defineConfig(() => {
         workbox: {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          cleanupOutdatedCaches: true,
+          clientsClaim: true,
+          skipWaiting: true,
+          navigateFallback: '/index.html',
+          navigateFallbackDenylist: [/^\/api\//, /^\/__\//],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
